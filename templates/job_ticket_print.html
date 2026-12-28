@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Ticket #{{ header['INV#'] }} - {{ shop.company_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 0; /* Suppresses browser-injected dates, URLs, and titles */
+    }
+    body {
+      background: #e2e8f0;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+    }
+    .ticket-container {
+      background: #ffffff;
+      width: 8.5in;
+      min-height: 10.8in;
+      margin: 20px auto;
+      padding: 30px 45px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      box-sizing: border-box;
+    }
+    .ticket-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid #0f172a;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    .ticket-title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      text-transform: uppercase;
+      color: #0f172a;
+    }
+    .ticket-number {
+      font-size: 24px;
+      font-weight: 800;
+      color: #1e3a8a;
+    }
+    .ticket-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .box {
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .box-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #475569;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 3px;
+    }
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      font-size: 12.5px;
+    }
+    .row-item .lbl {
+      color: #64748b;
+      font-weight: 600;
+    }
+    .row-item .val {
+      color: #0f172a;
+      font-weight: 700;
+      text-align: right;
+    }
+    .notes-box {
+      border: 2px dashed #94a3b8;
+      border-radius: 4px;
+      padding: 12px;
+      min-height: 90px;
+      font-family: monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      background: #f8fafc;
+      margin-bottom: 16px;
+    }
+    @media print {
+      body {
+        background: transparent !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .ticket-container {
+        width: 100% !important;
+        min-height: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0.35in 0.45in !important;
+        box-shadow: none !important;
+      }
+      .ticket-grid, .box, .notes-box {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="print-controls no-print">
+    <div>
+      <a href="{{ url_for('invoice_detail', inv_num=header['INV#']) }}" class="btn btn-outline btn-sm">← Back to Form</a>
+      <span style="margin-left: 10px; font-size: 13px; color: var(--text-muted);">
+        Shop Production Work Order / Job Ticket
+      </span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <a href="{{ url_for('invoice_print', inv_num=header['INV#']) }}" class="btn btn-outline btn-sm">🖨️ Customer Invoice</a>
+      <button onclick="window.print()" class="btn btn-primary">🖨️ Print Job Ticket</button>
+    </div>
+  </div>
+
+  <div class="ticket-container">
+    <div class="ticket-header">
+      <div>
+        <div class="ticket-title">{{ shop.company_name }} — JOB TICKET</div>
+        <div style="font-size: 12px; color: #64748b; font-weight: 600;">SHOP WORK ORDER & SPECIFICATION SHEET</div>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 11px; font-weight: 700; color: #64748b;">JOB / INVOICE #</div>
+        <div class="ticket-number">#{{ header['INV#'] }}</div>
+      </div>
+    </div>
+
+    <!-- Client & Schedule Grid -->
+    <div class="ticket-grid">
+      <div class="box">
+        <div class="box-title">CUSTOMER / CONTACT</div>
+        <div style="font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">
+          {{ client['Buyer'] if client else 'ID #' ~ header['ID#'] }}
+        </div>
+        {% if client and client['Full_Name'] %}
+          <div style="font-weight: 600; font-size: 13px; color: #475569;">Contact: {{ client['Full_Name'] }}</div>
+        {% endif %}
+        {% if client and client['Phone_1'] %}
+          <div style="font-size: 13px; color: #475569; margin-top: 2px;">Phone: {{ client['Phone_1'] }}</div>
+        {% endif %}
+      </div>
+
+      <div class="box">
+        <div class="box-title">DATES & STATUS</div>
+        <div class="row-item">
+          <span class="lbl">ORDER DATE:</span>
+          <span class="val">{{ header['Invoice_Date'] or header['ADate'] or '—' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">DUE DATE:</span>
+          <span class="val" style="color: #b91c1c;">{{ header['Due_Date'] or 'ASAP' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">CUSTOMER PO:</span>
+          <span class="val">{{ header['Customer_PO'] or 'None' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">STATUS:</span>
+          <span class="val">{{ header['Status'] or 'OPEN' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Items & Description -->
+    <div class="box" style="margin-bottom: 20px;">
+      <div class="box-title">ORDER ITEMS & QUANTITIES</div>
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="background: #f1f5f9;">
+            <th style="padding: 6px 10px; font-size: 11px; text-align: center; width: 70px;">QTY</th>
+            <th style="padding: 6px 10px; font-size: 11px;">JOB DESCRIPTION</th>
+            <th style="padding: 6px 10px; font-size: 11px; text-align: right; width: 100px;">FINISH SIZE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in items %}
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 8px 10px; font-size: 14px; font-weight: 800; text-align: center; color: #1e3a8a;">
+              {{ it['Qty'] or '1' }}
+            </td>
+            <td style="padding: 8px 10px; font-size: 14px; font-weight: 600;">
+              {{ it['Description'] }}
+            </td>
+            <td style="padding: 8px 10px; font-size: 13px; text-align: right; font-weight: 600;">
+              {{ it['spec_finish_detail'] or '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Production Specs Grid -->
+    <div class="ticket-grid">
+      <div class="box">
+        <div class="box-title">{{ shop.labels.section_specs }}</div>
+        <div class="row-item">
+          <span class="lbl">{{ shop.labels.spec_materials }}:</span>
+          <span class="val">{{ header['spec_materials'] or '—' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">SOURCE:</span>
+          <span class="val">{{ header['spec_source'] or '—' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">SHEET SIZE:</span>
+          <span class="val">{{ header['spec_scope'] or '—' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">NUMBER UP (# UP):</span>
+          <span class="val">{{ header['#_Up'] or '1' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">INKS / COLORS:</span>
+          <span class="val" style="color: #1e3a8a;">{{ header['spec_tags'] or 'Black' }}</span>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">{{ shop.labels.section_prep }}</div>
+        <div class="row-item">
+          <span class="lbl">{{ shop.labels.spec_setup }}:</span>
+          <span class="val">{{ header['spec_setup'] or 'None' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">BINDERY / FINISHING:</span>
+          <span class="val">{{ header['spec_finishing'] or 'Cut to size' }}</span>
+        </div>
+        <div class="row-item">
+          <span class="lbl">SHIPPING / DELIVERY:</span>
+          <span class="val">{{ header['Shipping'] or header['P_Order'] or 'Will Call' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Production Notes Box -->
+    <div class="box-title">SPECIAL PRODUCTION / OPERATOR NOTES</div>
+    <div class="notes-box">
+{{ header['Order_Notes'] or 'No special instructions recorded.' }}
+    </div>
+
+    <!-- Sign-off Line -->
+    <div style="display: flex; justify-content: space-between; margin-top: 40px; padding-top: 15px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #64748b;">
+      <div>{{ shop.labels.signoff_label }}: ________________________</div>
+      <div>BINDERY OPERATOR: ________________________</div>
+      <div>COUNT VERIFIED: [  ]</div>
+    </div>
+
+  </div>
+
+</body>
+</html>

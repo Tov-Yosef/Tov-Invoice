@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Client Directory - {{ shop.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1 class="card-title">Client Directory</h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Showing {{ clients|length }} of {{ total }} total clients</p>
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <a href="{{ url_for('index') }}" class="btn btn-outline btn-sm">← Back to Invoices</a>
+        <a href="{{ url_for('client_new') }}" class="btn btn-primary btn-sm">+ New Client</a>
+      </div>
+    </div>
+
+    <!-- Search Form -->
+    <form method="GET" action="{{ url_for('clients') }}" class="search-bar">
+      <input type="text" name="q" value="{{ search }}" placeholder="Search by Client Name, Contact, Phone, City..." class="search-input">
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if search %}
+        <a href="{{ url_for('clients') }}" class="btn btn-outline">Clear</a>
+      {% endif %}
+    </form>
+
+    <!-- Clients Table -->
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 80px;">ID #</th>
+            <th>Customer / Buyer Name</th>
+            <th>Contact Person</th>
+            <th style="width: 140px;">Phone</th>
+            <th>Billing Address</th>
+            <th style="width: 100px; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for client in clients %}
+          <tr>
+            <td style="font-weight: 700; color: var(--text-muted);">{{ client['ID#'] }}</td>
+            <td style="font-weight: 600;">
+              <a href="{{ url_for('client_detail', client_id=client['ID#']) }}" style="color: var(--primary); text-decoration: none;">
+                {{ client['Buyer'] or 'Unnamed Client' }}
+              </a>
+            </td>
+            <td>{{ client['Full_Name'] or '—' }}</td>
+            <td>{{ client['Phone_1'] or '—' }}</td>
+            <td style="font-size: 0.85rem; color: var(--text-muted); white-space: pre-line;">{{ client['Bill'] or '—' }}</td>
+            <td style="text-align: center;">
+              <a href="{{ url_for('client_detail', client_id=client['ID#']) }}" class="btn btn-outline btn-sm">View History</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+              No clients found matching your search.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+      <div>Page {{ page }} of {{ total_pages }}</div>
+      <div style="display: flex; gap: 0.5rem;">
+        {% if page > 1 %}
+          <a href="{{ url_for('clients', q=search, page=page-1) }}" class="btn btn-outline btn-sm">← Previous</a>
+        {% endif %}
+        {% if page < total_pages %}
+          <a href="{{ url_for('clients', q=search, page=page+1) }}" class="btn btn-outline btn-sm">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Invoices - {{ shop.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1 class="card-title">Invoices</h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Showing {{ invoices|length }} of {{ total }} total invoices</p>
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <a href="{{ url_for('clients') }}" class="btn btn-outline btn-sm">👥 Clients</a>
+        <a href="{{ url_for('invoice_new') }}" class="btn btn-primary btn-sm">+ New Invoice</a>
+      </div>
+    </div>
+
+    <!-- Search & Filters Form -->
+    <form method="GET" action="{{ url_for('index') }}" class="search-bar">
+      <input type="text" name="q" value="{{ search }}" placeholder="Search Invoice #, Client Name, Description, PO..." class="search-input">
+      
+      <select name="status" class="search-input" style="flex: 0 0 160px;">
+        <option value="">All Statuses</option>
+        <option value="open" {% if status == 'open' %}selected{% endif %}>Open / Unpaid</option>
+        <option value="CLOSED" {% if status == 'CLOSED' %}selected{% endif %}>Closed</option>
+        <option value="INVOICED" {% if status == 'INVOICED' %}selected{% endif %}>Invoiced</option>
+        <option value="HOLD" {% if status == 'HOLD' %}selected{% endif %}>On Hold</option>
+        <option value="On Order" {% if status == 'On Order' %}selected{% endif %}>On Order</option>
+      </select>
+
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if search or status %}
+        <a href="{{ url_for('index') }}" class="btn btn-outline">Clear</a>
+      {% endif %}
+    </form>
+
+    <!-- Invoices Table -->
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 100px;">Invoice #</th>
+            <th style="width: 110px;">Date</th>
+            <th>Customer / Buyer</th>
+            <th>Description</th>
+            <th style="width: 100px;">Status</th>
+            <th style="width: 110px; text-align: right;">Amount</th>
+            <th style="width: 160px; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr>
+            <td>
+              <a href="{{ url_for('invoice_detail', inv_num=inv['INV#']) }}" style="font-weight: 700; color: var(--primary); text-decoration: none;">
+                #{{ inv['INV#'] }}
+              </a>
+            </td>
+            <td style="color: var(--text-muted); font-size: 0.85rem;">{{ inv['Invoice_Date'] or '—' }}</td>
+            <td>
+              {% if inv['Buyer'] %}
+                <a href="{{ url_for('client_detail', client_id=inv['ID#']) }}" style="text-decoration: none; color: inherit; font-weight: 500;">
+                  {{ inv['Buyer'] }}
+                </a>
+                {% if inv['Full_Name'] and inv['Full_Name'] != inv['Buyer'] %}
+                  <div style="font-size: 0.75rem; color: var(--text-muted);">Attn: {{ inv['Full_Name'] }}</div>
+                {% endif %}
+              {% else %}
+                <span style="color: var(--text-muted); font-style: italic;">ID #{{ inv['ID#'] or 'Unknown' }}</span>
+              {% endif %}
+            </td>
+            <td style="max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ inv['Descriptions'] }}">
+              {{ inv['Descriptions'] or 'No description' }}
+            </td>
+            <td>
+              {% if inv['Status'] == 'CLOSED' %}
+                <span class="badge badge-success">Closed</span>
+              {% elif inv['Status'] == 'HOLD' %}
+                <span class="badge badge-danger">Hold</span>
+              {% elif inv['Status'] == 'INVOICED' %}
+                <span class="badge badge-warning">Invoiced</span>
+              {% elif inv['Status'] %}
+                <span class="badge badge-secondary">{{ inv['Status'] }}</span>
+              {% else %}
+                <span class="badge badge-secondary">Pending</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right; font-weight: 600;">
+              {% if inv['TOTAL'] and inv['TOTAL'] != '' %}
+                ${{ "%.2f"|format(inv['TOTAL']|float) }}
+              {% elif inv['Sum_Price'] and inv['Sum_Price'] > 0 %}
+                ${{ "%.2f"|format(inv['Sum_Price']|float) }}
+              {% elif inv['Sub_Total_Goods'] and inv['Sub_Total_Goods'] != '' %}
+                ${{ "%.2f"|format(inv['Sub_Total_Goods']|float) }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td style="text-align: center; white-space: nowrap;">
+              <a href="{{ url_for('invoice_detail', inv_num=inv['INV#']) }}" class="btn btn-outline btn-sm" title="View Form">View</a>
+              <a href="{{ url_for('invoice_print', inv_num=inv['INV#']) }}" class="btn btn-primary btn-sm" title="Print Invoice" target="_blank">🖨️ Print</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+              No invoices found matching your criteria.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+      <div>
+        Page {{ page }} of {{ total_pages }}
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        {% if page > 1 %}
+          <a href="{{ url_for('index', q=search, status=status, page=page-1) }}" class="btn btn-outline btn-sm">← Previous</a>
+        {% endif %}
+        {% if page < total_pages %}
+          <a href="{{ url_for('index', q=search, status=status, page=page+1) }}" class="btn btn-outline btn-sm">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

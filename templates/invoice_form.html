@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_new %}New Invoice{% else %}Edit Invoice #{{ invoice['INV#'] }}{% endif %} - {{ shop.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div style="margin-bottom: 1rem;" class="no-print">
+    {% if is_new %}
+      <a href="{{ url_for('index') }}" class="btn btn-outline btn-sm">← Cancel</a>
+    {% else %}
+      <a href="{{ url_for('invoice_detail', inv_num=invoice['INV#']) }}" class="btn btn-outline btn-sm">← Cancel</a>
+    {% endif %}
+  </div>
+
+  <form method="POST">
+    <div class="card">
+      <div class="card-header">
+        <h1 class="card-title" style="font-size: 1.4rem;">
+          {% if is_new %}Create New Invoice{% else %}Edit Invoice #{{ invoice['INV#'] }}{% endif %}
+        </h1>
+        <div>
+          <button type="submit" class="btn btn-primary">💾 Save Invoice</button>
+        </div>
+      </div>
+
+      <!-- Header: Customer & Invoice Meta -->
+      <div class="grid-2" style="margin-bottom: 1.5rem;">
+        <!-- Customer Picker -->
+        <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <label class="info-label">Select Customer / Client</label>
+            <a href="{{ url_for('client_new') }}" target="_blank" style="font-size: 0.75rem; color: var(--primary); text-decoration: none; font-weight: 600;">+ Add New Client</a>
+          </div>
+          <select name="client_id" id="client_select" class="search-input" style="width: 100%; margin-bottom: 0.5rem;" required>
+            <option value="">-- Choose an existing customer --</option>
+            {% for c in clients %}
+            <option value="{{ c['ID#'] }}" {% if c['ID#'] == selected_client_id or (invoice and invoice['ID#'] == c['ID#']) %}selected{% endif %}>
+              {{ c['Buyer'] }} {% if c['Full_Name'] %}({{ c['Full_Name'] }}){% endif %} - ID #{{ c['ID#'] }}
+            </option>
+            {% endfor %}
+          </select>
+          <div style="font-size: 0.8rem; color: var(--text-muted);">
+            Customer billing address and tax settings will automatically link from their profile.
+          </div>
+        </div>
+
+        <!-- Invoice Meta Details -->
+        <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+          <div class="grid-2">
+            <div>
+              <label class="info-label">Invoice Number (#)</label>
+              <input type="text" name="inv_num" value="{{ invoice['INV#'] if not is_new else next_inv }}" class="search-input" style="width: 100%; font-weight: 700;" required>
+            </div>
+            <div>
+              <label class="info-label">Status</label>
+              <select name="status" class="search-input" style="width: 100%;">
+                <option value="INVOICED" {% if invoice.get('Status') == 'INVOICED' or is_new %}selected{% endif %}>Invoiced</option>
+                <option value="CLOSED" {% if invoice.get('Status') == 'CLOSED' %}selected{% endif %}>Closed / Paid</option>
+                <option value="HOLD" {% if invoice.get('Status') == 'HOLD' %}selected{% endif %}>On Hold</option>
+                <option value="On Order" {% if invoice.get('Status') == 'On Order' %}selected{% endif %}>On Order</option>
+              </select>
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">Invoice Date</label>
+              <input type="text" name="invoice_date" value="{{ invoice['Invoice_Date'] if not is_new else today_str }}" class="search-input" style="width: 100%;" placeholder="MM/DD/YYYY">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">Customer PO #</label>
+              <input type="text" name="customer_po" value="{{ invoice.get('Customer_PO', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">Due Date</label>
+              <input type="text" name="due_date" value="{{ invoice.get('Due_Date', '') }}" class="search-input" style="width: 100%;" placeholder="MM/DD/YYYY">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">Paid Date</label>
+              <input type="text" name="paid_date" value="{{ invoice.get('Paid_Date', '') }}" class="search-input" style="width: 100%;" placeholder="MM/DD/YYYY">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Line Items Section -->
+      <div style="margin-bottom: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--primary);">Order Line Items</h3>
+          <button type="button" onclick="addLineItem()" class="btn btn-outline btn-sm">+ Add Line Item</button>
+        </div>
+
+        <table style="width: 100%;" id="items_table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th style="width: 100px;">Qty</th>
+              <th style="width: 120px;">Price ($)</th>
+              <th style="width: 130px;">{{ shop.labels.spec_finish_detail }}</th>
+              <th style="width: 50px; text-align: center;">✕</th>
+            </tr>
+          </thead>
+          <tbody id="items_tbody">
+            {% if items and items|length > 0 %}
+              {% for it in items %}
+              <tr>
+                <td>
+                  <input type="text" name="item_description[]" value="{{ it['Description'] }}" class="search-input" style="width: 100%;" placeholder="Description of item/service..." required>
+                </td>
+                <td>
+                  <input type="text" name="item_qty[]" value="{{ it['Qty'] }}" class="search-input" style="width: 100%; text-align: right;" placeholder="1000">
+                </td>
+                <td>
+                  <input type="number" step="0.01" name="item_price[]" value="{{ it['Price'] }}" class="search-input price-input" style="width: 100%; text-align: right;" placeholder="0.00" oninput="calculateTotals()">
+                </td>
+                <td>
+                  <input type="text" name="item_finish_size[]" value="{{ it['spec_finish_detail'] }}" class="search-input" style="width: 100%;" placeholder="8.5 x 11">
+                </td>
+                <td style="text-align: center;">
+                  <button type="button" onclick="removeItem(this)" class="btn btn-outline btn-sm" style="color: #ef4444; border: none; font-weight: 700;">✕</button>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td>
+                  <input type="text" name="item_description[]" value="{{ invoice.get('Description', '') }}" class="search-input" style="width: 100%;" placeholder="Description of item/service..." required>
+                </td>
+                <td>
+                  <input type="text" name="item_qty[]" value="{{ invoice.get('Qty', '') }}" class="search-input" style="width: 100%; text-align: right;" placeholder="1000">
+                </td>
+                <td>
+                  <input type="number" step="0.01" name="item_price[]" value="{{ invoice.get('Price', '') }}" class="search-input price-input" style="width: 100%; text-align: right;" placeholder="0.00" oninput="calculateTotals()">
+                </td>
+                <td>
+                  <input type="text" name="item_finish_size[]" value="{{ invoice.get('spec_finish_detail', '') }}" class="search-input" style="width: 100%;" placeholder="8.5 x 11">
+                </td>
+                <td style="text-align: center;">
+                  <button type="button" onclick="removeItem(this)" class="btn btn-outline btn-sm" style="color: #ef4444; border: none; font-weight: 700;">✕</button>
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Job Specifications & Financials Grid -->
+      <div class="grid-2" style="margin-bottom: 1.5rem;">
+        <!-- Production Specs -->
+        <div style="border: 1px solid var(--border); border-radius: 6px; padding: 1rem;">
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--primary); margin-bottom: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem;">
+            ⚙️ Job Specifications
+          </h4>
+          <div class="grid-2">
+            <div>
+              <label class="info-label">{{ shop.labels.spec_materials }}</label>
+              <input type="text" name="paper" value="{{ invoice.get('spec_materials', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div>
+              <label class="info-label">{{ shop.labels.spec_source }}</label>
+              <input type="text" name="paper_source" value="{{ invoice.get('spec_source', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">Sheet Size</label>
+              <input type="text" name="paper_size" value="{{ invoice.get('spec_scope', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">{{ shop.labels.spec_finish_detail }}</label>
+              <input type="text" name="finish_size" value="{{ invoice.get('spec_finish_detail', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">spec_tags / Colors</label>
+              <input type="text" name="inks" value="{{ invoice.get('spec_tags', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label"># Up</label>
+              <input type="text" name="num_up" value="{{ invoice.get('#_Up', '1') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">spec_setup</label>
+              <input type="text" name="prepress" value="{{ invoice.get('spec_setup', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label class="info-label">spec_finishing</label>
+              <input type="text" name="bindery" value="{{ invoice.get('spec_finishing', '') }}" class="search-input" style="width: 100%;">
+            </div>
+            <div style="margin-top: 0.5rem; grid-column: span 2;">
+              <label class="info-label">Shipping / Delivery</label>
+              <input type="text" name="shipping" value="{{ invoice.get('Shipping', '') }}" class="search-input" style="width: 100%;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Financials & Order Notes -->
+        <div>
+          <!-- Order Notes -->
+          <div style="border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1rem;">
+            <label class="info-label" style="font-size: 0.85rem;">📝 Production & Order Notes</label>
+            <textarea name="order_notes" rows="3" class="search-input" style="width: 100%; font-family: monospace; font-size: 0.85rem;">{{ invoice.get('Order_Notes', '') }}</textarea>
+          </div>
+
+          <!-- Live Totals Box -->
+          <div style="border: 1px solid var(--border); border-radius: 6px; padding: 1rem; background: #fafafa;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <label class="info-label">Subtotal Goods ($):</label>
+              <input type="number" step="0.01" name="subtotal" id="input_subtotal" value="{{ invoice.get('Sub_Total_Goods', '0.00') }}" class="search-input" style="width: 120px; text-align: right;" oninput="calculateTotals()">
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <div style="display: flex; align-items: center; gap: 4px;">
+                <label class="info-label">Tax Rate (%):</label>
+                <input type="number" step="0.1" name="tax_rate" id="input_tax_rate" value="{{ invoice.get('Tax_Rate', '7.0') }}" class="search-input" style="width: 65px; padding: 2px 4px;" oninput="calculateTotals()">
+              </div>
+              <input type="number" step="0.01" name="tax" id="input_tax" value="{{ invoice.get('Tax', '0.00') }}" class="search-input" style="width: 120px; text-align: right;">
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <label class="info-label">Deposit Paid ($):</label>
+              <input type="number" step="0.01" name="deposit" id="input_deposit" value="{{ invoice.get('Deposit', '0.00') }}" class="search-input" style="width: 120px; text-align: right;" oninput="calculateTotals()">
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.5rem;">
+              <strong style="color: var(--primary); font-size: 1.1rem;">TOTAL ($):</strong>
+              <input type="number" step="0.01" name="total" id="input_total" value="{{ invoice.get('TOTAL', '0.00') }}" class="search-input" style="width: 130px; text-align: right; font-size: 1.1rem; font-weight: 700; color: var(--primary);">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align: right; border-top: 1px solid var(--border); padding-top: 1rem;">
+        <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.5rem; font-size: 1rem;">💾 Save Invoice</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+function addLineItem() {
+  const tbody = document.getElementById('items_tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>
+      <input type="text" name="item_description[]" class="search-input" style="width: 100%;" placeholder="Description of item/service..." required>
+    </td>
+    <td>
+      <input type="text" name="item_qty[]" class="search-input" style="width: 100%; text-align: right;" placeholder="1000">
+    </td>
+    <td>
+      <input type="number" step="0.01" name="item_price[]" class="search-input price-input" style="width: 100%; text-align: right;" placeholder="0.00" oninput="calculateTotals()">
+    </td>
+    <td>
+      <input type="text" name="item_finish_size[]" class="search-input" style="width: 100%;" placeholder="8.5 x 11">
+    </td>
+    <td style="text-align: center;">
+      <button type="button" onclick="removeItem(this)" class="btn btn-outline btn-sm" style="color: #ef4444; border: none; font-weight: 700;">✕</button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function removeItem(btn) {
+  const tbody = document.getElementById('items_tbody');
+  if (tbody.children.length > 1) {
+    btn.closest('tr').remove();
+    calculateTotals();
+  } else {
+    alert("An invoice must have at least one line item.");
+  }
+}
+
+function calculateTotals() {
+  const priceInputs = document.querySelectorAll('.price-input');
+  let subtotal = 0;
+  priceInputs.forEach(input => {
+    const val = parseFloat(input.value);
+    if (!isNaN(val)) subtotal += val;
+  });
+
+  const rateInput = document.getElementById('input_tax_rate');
+  const rate = parseFloat(rateInput.value) || 0;
+  const tax = subtotal * (rate / 100);
+  const total = subtotal + tax;
+
+  document.getElementById('input_subtotal').value = subtotal.toFixed(2);
+  document.getElementById('input_tax').value = tax.toFixed(2);
+  document.getElementById('input_total').value = total.toFixed(2);
+}
+</script>
+{% endblock %}

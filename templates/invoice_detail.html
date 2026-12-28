@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}Invoice #{{ header['INV#'] }} - {{ shop.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- Top Navigation & Action Buttons -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;" class="no-print">
+    <div>
+      {% if is_archive %}
+        <a href="{{ url_for('archives') }}" class="btn btn-outline btn-sm">← Back to Archives</a>
+      {% else %}
+        <a href="{{ url_for('index') }}" class="btn btn-outline btn-sm">← Back to Invoices</a>
+      {% endif %}
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      {% if is_archive %}
+        <a href="{{ url_for('archive_print', inv_num=header['INV#']) }}" class="btn btn-primary" target="_blank">🖨️ Print Archive Invoice</a>
+      {% else %}
+        <a href="{{ url_for('invoice_edit', inv_num=header['INV#']) }}" class="btn btn-outline">✏️ Edit Invoice</a>
+        <a href="{{ url_for('job_ticket_print', inv_num=header['INV#']) }}" class="btn btn-secondary" target="_blank">📄 Shop Ticket</a>
+        <a href="{{ url_for('invoice_print', inv_num=header['INV#']) }}" class="btn btn-primary" target="_blank">🖨️ Print Invoice</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Main Invoice Form Card -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <span style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+          {% if is_archive %}ARCHIVED INVOICE{% else %}JOB INVOICE{% endif %}
+        </span>
+        <h1 class="card-title" style="font-size: 1.5rem;">Invoice #{{ header['INV#'] }}</h1>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        {% if not is_archive %}
+          <form method="POST" action="{{ url_for('invoice_quick_status', inv_num=header['INV#']) }}" style="display: flex; align-items: center; gap: 0.35rem;" class="no-print">
+            <span style="font-size: 0.8rem; color: var(--text-muted);">Change Status:</span>
+            <select name="status" class="search-input" style="padding: 0.2rem 0.4rem; font-size: 0.8rem;" onchange="this.form.submit()">
+              <option value="INVOICED" {% if header['Status'] == 'INVOICED' %}selected{% endif %}>Invoiced</option>
+              <option value="CLOSED" {% if header['Status'] == 'CLOSED' %}selected{% endif %}>Closed</option>
+              <option value="HOLD" {% if header['Status'] == 'HOLD' %}selected{% endif %}>Hold</option>
+              <option value="On Order" {% if header['Status'] == 'On Order' %}selected{% endif %}>On Order</option>
+            </select>
+          </form>
+        {% endif %}
+
+        {% if header['Status'] == 'CLOSED' %}
+          <span class="badge badge-success" style="font-size: 0.9rem; padding: 0.35rem 0.75rem;">Closed</span>
+        {% elif header['Status'] == 'HOLD' %}
+          <span class="badge badge-danger" style="font-size: 0.9rem; padding: 0.35rem 0.75rem;">Hold</span>
+        {% elif header['Status'] == 'INVOICED' %}
+          <span class="badge badge-warning" style="font-size: 0.9rem; padding: 0.35rem 0.75rem;">Invoiced</span>
+        {% else %}
+          <span class="badge badge-secondary" style="font-size: 0.9rem; padding: 0.35rem 0.75rem;">{{ header['Status'] or 'Open' }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 2 Column Header: Customer vs Dates/PO -->
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+      <!-- Customer Block -->
+      <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+        <div class="info-label">Customer / Account</div>
+        {% if client %}
+          <div style="font-size: 1.15rem; font-weight: 700; color: var(--primary);">
+            <a href="{{ url_for('client_detail', client_id=client['ID#']) }}" style="color: inherit; text-decoration: none;">
+              {{ client['Buyer'] }}
+            </a>
+          </div>
+          {% if client['Full_Name'] and client['Full_Name'] != client['Buyer'] %}
+            <div style="font-weight: 500; margin-top: 0.2rem;">Attn: {{ client['Full_Name'] }}</div>
+          {% endif %}
+          {% if client['Bill'] %}
+            <div style="white-space: pre-line; color: var(--text-muted); margin-top: 0.35rem; font-size: 0.9rem;">{{ client['Bill'] }}</div>
+          {% endif %}
+          <div style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+            {% if client['Phone_1'] %}📞 {{ client['Phone_1'] }}{% endif %}
+            {% if client['Email'] %} | ✉️ {{ client['Email'] }}{% endif %}
+            {% if client['Tax_ID'] %} | Tax ID: {{ client['Tax_ID'] }}{% endif %}
+          </div>
+        {% else %}
+          <div style="font-weight: 600; color: var(--text);">Client ID: #{{ header['ID#'] or 'Unknown' }}</div>
+          <div style="color: var(--text-muted); font-size: 0.85rem;">No linked customer file in database.</div>
+        {% endif %}
+      </div>
+
+      <!-- Dates & Reference Block -->
+      <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid var(--border);">
+        <div class="grid-2">
+          <div>
+            <div class="info-label">Invoice Date</div>
+            <div class="info-value">{{ header['Invoice_Date'] or '—' }}</div>
+          </div>
+          <div>
+            <div class="info-label">Customer PO #</div>
+            <div class="info-value">{{ header['Customer_PO'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <div class="info-label">Due Date</div>
+            <div class="info-value">{{ header['Due_Date'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <div class="info-label">Paid Date</div>
+            <div class="info-value">{{ header['Paid_Date'] or '—' }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Line Items Table -->
+    <div style="margin-bottom: 1.5rem;">
+      <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem;">Order Line Items</h3>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 50px;">Item</th>
+              <th>Description</th>
+              <th style="width: 100px; text-align: right;">Quantity</th>
+              <th style="width: 120px; text-align: right;">Price / Unit</th>
+              <th style="width: 120px; text-align: right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td style="font-weight: 500;">{{ item['Description'] or '—' }}</td>
+              <td style="text-align: right;">{{ item['Qty'] or '—' }}</td>
+              <td style="text-align: right;">
+                {% if item['Price'] and item['Price'] != '' %}
+                  ${{ "%.2f"|format(item['Price']|float) }}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {% if item['Sub_Total_Goods'] and item['Sub_Total_Goods'] != '' %}
+                  ${{ "%.2f"|format(item['Sub_Total_Goods']|float) }}
+                {% elif item['Price'] and item['Price'] != '' %}
+                  ${{ "%.2f"|format(item['Price']|float) }}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Job Specifications & Production Notes -->
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+      <!-- Job Specs Card -->
+      <div style="border: 1px solid var(--border); border-radius: 6px; padding: 1rem;">
+        <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--primary); margin-bottom: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem;">
+          ⚙️ Job Specifications
+        </h4>
+        <div class="grid-2" style="font-size: 0.85rem;">
+          <div>
+            <div class="info-label">{{ shop.labels.spec_materials }}</div>
+            <div>{{ header['spec_materials'] or '—' }}</div>
+          </div>
+          <div>
+            <div class="info-label">{{ shop.labels.spec_source }}</div>
+            <div>{{ header['spec_source'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <div class="info-label">{{ shop.labels.spec_scope }}</div>
+            <div>{{ header['spec_scope'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <div class="info-label">{{ shop.labels.spec_finish_detail }}</div>
+            <div>{{ header['spec_finish_detail'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <div class="info-label">spec_tags</div>
+            <div>{{ header['spec_tags'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <div class="info-label"># Up</div>
+            <div>{{ header['#_Up'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <div class="info-label">spec_setup</div>
+            <div>{{ header['spec_setup'] or '—' }}</div>
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <div class="info-label">spec_finishing</div>
+            <div>{{ header['spec_finishing'] or '—' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Financials & Order Notes -->
+      <div>
+        <!-- Order Notes -->
+        <div style="border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1rem;">
+          <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--primary); margin-bottom: 0.5rem;">
+            📝 Production & Order Notes
+          </h4>
+          <div style="white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; color: var(--text); background: #f8fafc; padding: 0.5rem; border-radius: 4px; min-height: 60px;">
+            {{ header['Order_Notes'] or 'No order notes recorded.' }}
+          </div>
+        </div>
+
+        <!-- Financial Summary -->
+        <div style="border: 1px solid var(--border); border-radius: 6px; padding: 1rem; background: #fafafa;">
+          <div style="display: flex; justify-content: space-between; padding: 0.25rem 0;">
+            <span style="color: var(--text-muted);">Subtotal Goods:</span>
+            <span style="font-weight: 600;">
+              ${{ "%.2f"|format(header['Sub_Total_Goods']|float if header['Sub_Total_Goods'] else 0.0) }}
+            </span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 0.25rem 0;">
+            <span style="color: var(--text-muted);">Sales Tax ({{ header['Tax_Rate'] or '0' }}%):</span>
+            <span>${{ "%.2f"|format(header['Tax']|float if header['Tax'] else 0.0) }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 0.25rem 0; border-top: 1px solid var(--border); margin-top: 0.5rem; padding-top: 0.5rem; font-size: 1.15rem; font-weight: 700; color: var(--primary);">
+            <span>TOTAL:</span>
+            <span>${{ "%.2f"|format(header['TOTAL']|float if header['TOTAL'] else header['Sub_Total_Goods']|float if header['Sub_Total_Goods'] else 0.0) }}</span>
+          </div>
+          {% if header['Deposit'] and header['Deposit'] != '0' %}
+          <div style="display: flex; justify-content: space-between; padding: 0.25rem 0; font-size: 0.85rem; color: var(--text-muted);">
+            <span>Deposit Paid:</span>
+            <span>-${{ "%.2f"|format(header['Deposit']|float) }}</span>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

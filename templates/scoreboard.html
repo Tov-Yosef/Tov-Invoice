@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Scoreboard - {{ shop.company_name }}{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+      <div>
+        <h1 class="card-title" style="font-size: 1.4rem;">Weekly Scoreboard</h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Optional tasks &amp; targets view enabled in Settings.</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div><strong>WIP Limit:</strong> {{ config['wip_limit'] if config else 2 }}</div>
+      <div><strong>Weekly Outreach Target:</strong> {{ config['weekly_calls_target'] if config else 25 }}</div>
+      <div><strong>Weekly Billable Hours Target:</strong> {{ config['weekly_billable_hrs_target'] if config else 15 }}</div>
+      <div><strong>Weekly Revenue Target:</strong> ${{ "%.2f"|format(config['weekly_revenue_target'] if config else 2500) }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size: 1.1rem; margin-bottom: 0.75rem;">Tasks</h2>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Workstream</th>
+          <th>Status</th>
+          <th>Impact ($)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr>
+          <td><strong>{{ task['title'] }}</strong></td>
+          <td>{{ task['workstream'] }}</td>
+          <td>{{ task['status'] }}</td>
+          <td>${{ "%.2f"|format(task['revenue_impact'] or 0) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No tasks yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

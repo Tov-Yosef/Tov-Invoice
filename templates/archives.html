@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Archived Invoices - {{ shop.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1 class="card-title" style="color: #475569;">📦 Archived Invoices</h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Showing {{ records|length }} of {{ total }} historical archive records</p>
+      </div>
+      <div>
+        <a href="{{ url_for('index') }}" class="btn btn-outline btn-sm">← Active Invoices</a>
+      </div>
+    </div>
+
+    <!-- Search Form -->
+    <form method="GET" action="{{ url_for('archives') }}" class="search-bar">
+      <input type="text" name="q" value="{{ search }}" placeholder="Search Archive by Invoice #, Customer, Description..." class="search-input">
+      <button type="submit" class="btn btn-secondary">Search Archives</button>
+      {% if search %}
+        <a href="{{ url_for('archives') }}" class="btn btn-outline">Clear</a>
+      {% endif %}
+    </form>
+
+    <!-- Archives Table -->
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 100px;">Invoice #</th>
+            <th style="width: 110px;">Date</th>
+            <th>Customer / Buyer</th>
+            <th>Description</th>
+            <th style="width: 100px; text-align: right;">Total</th>
+            <th style="width: 150px; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in records %}
+          <tr>
+            <td>
+              <a href="{{ url_for('archive_detail', inv_num=rec['INV#']) }}" style="font-weight: 700; color: #334155; text-decoration: none;">
+                #{{ rec['INV#'] }}
+              </a>
+            </td>
+            <td style="font-size: 0.85rem; color: var(--text-muted);">{{ rec['Invoice_Date'] or '—' }}</td>
+            <td style="font-weight: 500;">
+              {% if rec['Buyer'] %}
+                {{ rec['Buyer'] }}
+              {% else %}
+                <span style="color: var(--text-muted);">ID #{{ rec['ID#'] }}</span>
+              {% endif %}
+            </td>
+            <td style="max-width: 350px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ rec['Descriptions'] }}</td>
+            <td style="text-align: right; font-weight: 600;">
+              {% if rec['TOTAL'] and rec['TOTAL'] != '' %}
+                ${{ "%.2f"|format(rec['TOTAL']|float) }}
+              {% elif rec['Sum_Price'] and rec['Sum_Price'] > 0 %}
+                ${{ "%.2f"|format(rec['Sum_Price']|float) }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              <a href="{{ url_for('archive_detail', inv_num=rec['INV#']) }}" class="btn btn-outline btn-sm">View</a>
+              <a href="{{ url_for('archive_print', inv_num=rec['INV#']) }}" class="btn btn-outline btn-sm" target="_blank">🖨️ Print</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+              No archived invoices found matching your criteria.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+      <div>Page {{ page }} of {{ total_pages }}</div>
+      <div style="display: flex; gap: 0.5rem;">
+        {% if page > 1 %}
+          <a href="{{ url_for('archives', q=search, page=page-1) }}" class="btn btn-outline btn-sm">← Previous</a>
+        {% endif %}
+        {% if page < total_pages %}
+          <a href="{{ url_for('archives', q=search, page=page+1) }}" class="btn btn-outline btn-sm">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

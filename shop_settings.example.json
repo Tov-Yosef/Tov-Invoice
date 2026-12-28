@@ -1,0 +1,31 @@
+{
+  "company_name": "Northwind Studio",
+  "tagline": "Client Invoicing & Job Management",
+  "address_line1": "100 Market Street, Suite 200",
+  "city_state_zip": "Anytown, ST 00000",
+  "phone": "(555) 010-0100",
+  "email": "billing@example.com",
+  "website": "example.com",
+  "tax_rate": 6.0,
+  "payment_terms": "Net 30 Days",
+  "remittance_note": "Thank you for your business! Please include Invoice # with your payment.",
+  "label_preset": "generic",
+  "labels": {
+    "section_specs": "Job Specifications",
+    "section_prep": "Setup & Finishing",
+    "spec_materials": "Materials",
+    "spec_source": "Source",
+    "spec_scope": "Scope / Size",
+    "spec_finish_detail": "Finish Detail",
+    "spec_tags": "Options / Tags",
+    "spec_setup": "Setup / Prep",
+    "spec_finishing": "Finishing / Delivery",
+    "spec_notes": "Production Notes",
+    "ticket_title": "JOB TICKET",
+    "signoff_label": "ASSIGNED TO"
+  },
+  "features": {
+    "funnel": false,
+    "scoreboard": false
+  }
+}

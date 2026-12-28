@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Pipeline - {{ shop.company_name }}{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h1 class="card-title" style="font-size: 1.4rem;">Sales Pipeline</h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Optional CRM view enabled in Settings.</p>
+      </div>
+    </div>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th>Stage</th>
+          <th>Focus</th>
+          <th>Est. Value</th>
+          <th>Next Follow-Up</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><strong>{{ row['client_name'] or row['client_id'] }}</strong></td>
+          <td>{{ row['stage'] }}</td>
+          <td>{{ row['service_focus'] or '—' }}</td>
+          <td>${{ "%.2f"|format(row['est_value'] or 0) }}</td>
+          <td>{{ row['next_followup'] or '—' }}</td>
+          <td>{{ row['crm_notes'] or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No pipeline entries yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

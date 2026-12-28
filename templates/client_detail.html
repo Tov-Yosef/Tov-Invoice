@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}{{ client['Buyer'] }} - Client Profile{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div style="margin-bottom: 1rem;" class="no-print">
+    <a href="{{ url_for('clients') }}" class="btn btn-outline btn-sm">← Back to Client Directory</a>
+  </div>
+
+  <!-- Client Header Card -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <span style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Client ID #{{ client['ID#'] }}</span>
+        <h1 class="card-title" style="font-size: 1.6rem;">{{ client['Buyer'] or 'Unnamed Account' }}</h1>
+      </div>
+      <div style="display: flex; gap: 0.5rem;" class="no-print">
+        <a href="{{ url_for('client_edit', client_id=client['ID#']) }}" class="btn btn-outline btn-sm">✏️ Edit Client</a>
+        <a href="{{ url_for('invoice_new', client_id=client['ID#']) }}" class="btn btn-primary btn-sm">+ Create Invoice</a>
+      </div>
+    </div>
+
+    <div class="grid-3" style="font-size: 0.9rem; margin-bottom: 1rem;">
+      <div>
+        <div class="info-label">Contact Person</div>
+        <div class="info-value">{{ client['Full_Name'] or '—' }}</div>
+        {% if client['Title'] %}
+          <div style="font-size: 0.8rem; color: var(--text-muted);">{{ client['Title'] }}</div>
+        {% endif %}
+      </div>
+      <div>
+        <div class="info-label">Phone & Fax</div>
+        <div class="info-value">{{ client['Phone_1'] or '—' }}</div>
+        {% if client['Phone_2'] %}<div>Alt: {{ client['Phone_2'] }}</div>{% endif %}
+        {% if client['Fax'] %}<div>Fax: {{ client['Fax'] }}</div>{% endif %}
+      </div>
+      <div>
+        <div class="info-label">Email & Web</div>
+        <div class="info-value">
+          {% if client['Email'] %}
+            <a href="mailto:{{ client['Email'] }}" style="color: var(--primary);">{{ client['Email'] }}</a>
+          {% else %}
+            —
+          {% endif %}
+        </div>
+        {% if client['Web_Page'] %}
+          <div style="font-size: 0.85rem;">{{ client['Web_Page'] }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+      <div>
+        <div class="info-label">Billing Address</div>
+        <div style="white-space: pre-line; background: #f8fafc; padding: 0.75rem; border-radius: 4px; border: 1px solid var(--border);">
+          {{ client['Bill'] or 'No billing address on file.' }}
+        </div>
+      </div>
+      <div>
+        <div class="info-label">Shipping Address</div>
+        <div style="white-space: pre-line; background: #f8fafc; padding: 0.75rem; border-radius: 4px; border: 1px solid var(--border);">
+          {{ client['Ship'] or client['Bill'] or 'Same as billing address.' }}
+        </div>
+      </div>
+    </div>
+
+    {% if client['Notes'] %}
+    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+      <div class="info-label">Account Notes</div>
+      <div style="white-space: pre-line; color: var(--text-muted); font-size: 0.85rem;">
+        {{ client['Notes'] }}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Active Invoices for this Client -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Invoices History ({{ invoices|length }})</h2>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 100px;">Invoice #</th>
+            <th style="width: 110px;">Date</th>
+            <th>Description</th>
+            <th style="width: 100px;">Status</th>
+            <th style="width: 110px; text-align: right;">Total</th>
+            <th style="width: 140px; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr>
+            <td>
+              <a href="{{ url_for('invoice_detail', inv_num=inv['INV#']) }}" style="font-weight: 700; color: var(--primary); text-decoration: none;">
+                #{{ inv['INV#'] }}
+              </a>
+            </td>
+            <td style="font-size: 0.85rem; color: var(--text-muted);">{{ inv['Invoice_Date'] or '—' }}</td>
+            <td style="max-width: 350px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ inv['Descriptions'] }}</td>
+            <td>
+              {% if inv['Status'] == 'CLOSED' %}
+                <span class="badge badge-success">Closed</span>
+              {% elif inv['Status'] == 'HOLD' %}
+                <span class="badge badge-danger">Hold</span>
+              {% elif inv['Status'] %}
+                <span class="badge badge-secondary">{{ inv['Status'] }}</span>
+              {% else %}
+                <span class="badge badge-secondary">Pending</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right; font-weight: 600;">
+              {% if inv['TOTAL'] and inv['TOTAL'] != '' %}
+                ${{ "%.2f"|format(inv['TOTAL']|float) }}
+              {% elif inv['Sum_Price'] and inv['Sum_Price'] > 0 %}
+                ${{ "%.2f"|format(inv['Sum_Price']|float) }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              <a href="{{ url_for('invoice_detail', inv_num=inv['INV#']) }}" class="btn btn-outline btn-sm">View</a>
+              <a href="{{ url_for('invoice_print', inv_num=inv['INV#']) }}" class="btn btn-primary btn-sm" target="_blank">🖨️ Print</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">
+              No active invoices found for this client.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Archived Invoices for this Client -->
+  {% if archives %}
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title" style="color: #64748b;">Archived Invoices ({{ archives|length }})</h2>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 100px;">Invoice #</th>
+            <th style="width: 110px;">Date</th>
+            <th>Description</th>
+            <th style="width: 100px;">Status</th>
+            <th style="width: 110px; text-align: right;">Total</th>
+            <th style="width: 140px; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for arch in archives %}
+          <tr>
+            <td>
+              <a href="{{ url_for('archive_detail', inv_num=arch['INV#']) }}" style="font-weight: 700; color: #475569; text-decoration: none;">
+                #{{ arch['INV#'] }}
+              </a>
+            </td>
+            <td style="font-size: 0.85rem; color: var(--text-muted);">{{ arch['Invoice_Date'] or '—' }}</td>
+            <td style="max-width: 350px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ arch['Descriptions'] }}</td>
+            <td><span class="badge badge-secondary">Archived</span></td>
+            <td style="text-align: right; font-weight: 600;">
+              {% if arch['TOTAL'] and arch['TOTAL'] != '' %}
+                ${{ "%.2f"|format(arch['TOTAL']|float) }}
+              {% elif arch['Sum_Price'] and arch['Sum_Price'] > 0 %}
+                ${{ "%.2f"|format(arch['Sum_Price']|float) }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td style="text-align: center;">
+              <a href="{{ url_for('archive_detail', inv_num=arch['INV#']) }}" class="btn btn-outline btn-sm">View</a>
+              <a href="{{ url_for('archive_print', inv_num=arch['INV#']) }}" class="btn btn-outline btn-sm" target="_blank">🖨️ Print</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
